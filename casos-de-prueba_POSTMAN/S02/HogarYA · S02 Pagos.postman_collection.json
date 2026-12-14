@@ -35,9 +35,9 @@
           }
         },
         "url": {
-          "raw": "{{base}}/facturas",
+          "raw": "{{baseUrl}}/facturas",
           "host": [
-            "{{base}}"
+            "{{baseUrl}}"
           ],
           "path": [
             "facturas"
@@ -76,9 +76,9 @@
           }
         },
         "url": {
-          "raw": "{{base}}/pagos",
+          "raw": "{{baseUrl}}/pagos",
           "host": [
-            "{{base}}"
+            "{{baseUrl}}"
           ],
           "path": [
             "pagos"
@@ -95,7 +95,13 @@
           "listen": "test",
           "script": {
             "exec": [
-              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Trae los links self y factura\", () => {",
+              "  const links = pm.response.json()._links;",
+              "  pm.expect(links).to.be.an(\"object\");",
+              "  pm.expect(links.self.href).to.match(/\\/pagos\\/\\d+$/);",
+              "  pm.expect(links.factura.href).to.match(/\\/facturas\\/\\d+$/);",
+              "});"
             ],
             "type": "text/javascript",
             "packages": {},
@@ -107,9 +113,9 @@
         "method": "GET",
         "header": [],
         "url": {
-          "raw": "{{base}}/pagos/{{pago1}}",
+          "raw": "{{baseUrl}}/pagos/{{pago1}}",
           "host": [
-            "{{base}}"
+            "{{baseUrl}}"
           ],
           "path": [
             "pagos",
@@ -127,7 +133,20 @@
           "listen": "test",
           "script": {
             "exec": [
-              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Lista un solo pago, el de la factura filtrada\", () => {",
+              "  const body = pm.response.json();",
+              "  pm.expect(body._embedded).to.be.an(\"object\");",
+              "  const pagos = body._embedded.pagoResponseDTOList;",
+              "  pm.expect(pagos).to.have.lengthOf(1);",
+              "  pm.expect(String(pagos[0].idFactura)).to.eql(pm.collectionVariables.get(\"f1\"));",
+              "  pm.expect(String(pagos[0].id)).to.eql(pm.collectionVariables.get(\"pago1\"));",
+              "});",
+              "pm.test(\"El listado trae su self link con el filtro\", () => {",
+              "  const links = pm.response.json()._links;",
+              "  pm.expect(links).to.be.an(\"object\");",
+              "  pm.expect(links.self.href).to.include(\"facturaId=\");",
+              "});"
             ],
             "type": "text/javascript",
             "packages": {},
@@ -139,9 +158,9 @@
         "method": "GET",
         "header": [],
         "url": {
-          "raw": "{{base}}/pagos?facturaId={{f1}}",
+          "raw": "{{baseUrl}}/pagos?facturaId={{f1}}",
           "host": [
-            "{{base}}"
+            "{{baseUrl}}"
           ],
           "path": [
             "pagos"
@@ -185,9 +204,9 @@
           }
         },
         "url": {
-          "raw": "{{base}}/pagos",
+          "raw": "{{baseUrl}}/pagos",
           "host": [
-            "{{base}}"
+            "{{baseUrl}}"
           ],
           "path": [
             "pagos"
@@ -225,9 +244,9 @@
           }
         },
         "url": {
-          "raw": "{{base}}/pagos",
+          "raw": "{{baseUrl}}/pagos",
           "host": [
-            "{{base}}"
+            "{{baseUrl}}"
           ],
           "path": [
             "pagos"
@@ -265,9 +284,9 @@
           }
         },
         "url": {
-          "raw": "{{base}}/pagos",
+          "raw": "{{baseUrl}}/pagos",
           "host": [
-            "{{base}}"
+            "{{baseUrl}}"
           ],
           "path": [
             "pagos"
@@ -304,8 +323,8 @@
   ],
   "variable": [
     {
-      "key": "base",
-      "value": ""
+      "key": "baseUrl",
+      "value": "http://localhost:8083"
     },
     {
       "key": "f1",

@@ -18,6 +18,8 @@ public interface IFacturaRepo extends JpaRepository<Factura, Long> {
 	List<Factura> findByContratoIdAndPeriodoAndMensualAndEstadoNot(Long idContrato, String periodo, boolean mensual,
 			EstadoFactura estado);
 
+	boolean existsByContratoIdAndEstado(Long idContrato, EstadoFactura estado);
+
 	// SELECT ... FOR UPDATE para que dos pagos de la misma factura se procesan de a uno.
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	Optional<Factura> findParaPagoById(Long id);

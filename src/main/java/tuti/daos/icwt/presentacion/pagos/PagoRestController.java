@@ -67,9 +67,16 @@ public class PagoRestController {
 			return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(this.formatearErrores(result));
 
 		Long idNuevo = service.registrar(dto);
+		
+		Pago pago = service.getById(idNuevo)
+		        .orElseThrow(() -> new Excepcion(
+		                "id",
+		                "No se pudo recuperar el pago registrado.",
+		                500
+		        ));
 
 		URI location = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}").buildAndExpand(idNuevo).toUri();
-		return ResponseEntity.created(location).build();
+		return ResponseEntity.created(location).body(buildResponseBody(pago));
 	}
 
 	private PagoResponseDTO buildResponseBody(Pago pojo) throws Excepcion {

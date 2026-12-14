@@ -1,15 +1,38 @@
 {
   "info": {
-    "_postman_id": "b5ef2cd1-32b9-41ec-9200-1f608d42269d",
-    "name": "HogarYA · Integración S01+S02 · Facturación y Pago (8 solicitudes)",
-    "description": "Recorrido integrador completo de la Actividad 02 de DAOS. Ejecutar en orden con Postman Collection Runner; sin dependencias de contratos preexistentes, fechas fijas ni variable baseUrl. Valida factura → pago → factura PAGADA → navegación del enlace HATEOAS a pago → rechazo 409 del segundo pago → ausencia de registros parciales. Inicia aplicación Spring Boot y MySQL antes de ejecutar.",
+    "name": "HogarYA · Integración S01+S02 · Diciembre y diagnóstico (8 solicitudes)",
+    "description": "Versión revisada de 8 solicitudes: factura el mes actual si aún no superó el día 28, o el mes siguiente cuando el vencimiento del mes actual ya pasó. El registro del pago usa Location para conservar el ID aunque POST /pagos responda sin cuerpo; en ese caso se registra una comprobación fallida explicativa, pero el recorrido continúa. Ejecutar en orden contra http://localhost:8083. No modifica datos existentes excepto creando sus propios recursos.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "_exporter_id": "60341335",
-    "_collection_link": "https://go.postman.co/collection/60341335-b5ef2cd1-32b9-41ec-9200-1f608d42269d?source=collection_link"
+    "_postman_id": "61f8e60b-6ebf-466b-a8e2-00bfbda8cc5e"
   },
   "item": [
     {
       "name": "00 · Preparación: crear contrato vigente [201]",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"propietario\": \"Propietario Integracion {{intMarca}}\",\n  \"inquilino\": \"Inquilino Integracion {{intMarca}}\",\n  \"direccionPropiedad\": \"Calle Prueba Facturacion 123 {{intMarca}}\",\n  \"fechaInicio\": \"{{intFechaInicio}}\",\n  \"duracionMeses\": 12,\n  \"importeMensual\": 350000,\n  \"diaVencimiento\": 28,\n  \"descripcion\": \"Contrato autonomo para recorrido S01+S02\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "http://localhost:8083/contratos",
+        "description": "Solicitud: POST /contratos. Datos: propietario, inquilino, dirección de prueba, fecha de inicio dinámica (dos días antes), duración de 12 meses, importe mensual 350000 y vencimiento día 28. HTTP esperado: 201. Resultado: nuevo contrato ACTIVO con ID guardado como intContratoId, independiente de contratos precargados."
+      },
+      "response": [],
       "event": [
         {
           "listen": "prerequest",
@@ -19,9 +42,9 @@
               "// Fechas dinamicas: evita contratos inexistentes y periodos vencidos.",
               "const hoy = new Date();",
               "const inicio = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 2);",
-              "const proximoMes = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 1);",
+              "// Usar el mes vigente si la emision aun no supera el vencimiento (dia 28).\n// Desde el dia 29, usar el proximo mes para evitar fechaEmision posterior al vencimiento.\nconst mesFacturado = new Date(hoy.getFullYear(), hoy.getMonth() + (hoy.getDate() <= 28 ? 0 : 1), 1);",
               "const formFecha = f => [f.getFullYear(), String(f.getMonth()+1).padStart(2,'0'), String(f.getDate()).padStart(2,'0')].join('-');",
-              "const periodo = [proximoMes.getFullYear(), String(proximoMes.getMonth()+1).padStart(2,'0')].join('-');",
+              "const periodo = [mesFacturado.getFullYear(), String(mesFacturado.getMonth()+1).padStart(2,'0')].join('-');",
               "pm.collectionVariables.set('intFechaInicio', formFecha(inicio));",
               "pm.collectionVariables.set('intPeriodo', periodo);",
               "pm.collectionVariables.set('intMarca', String(Date.now()));",
@@ -50,7 +73,10 @@
             ]
           }
         }
-      ],
+      ]
+    },
+    {
+      "name": "01 · Emitir factura mensual S01 [201]",
       "request": {
         "method": "POST",
         "header": [
@@ -65,30 +91,17 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"propietario\": \"Propietario Integracion {{intMarca}}\",\n  \"inquilino\": \"Inquilino Integracion {{intMarca}}\",\n  \"direccionPropiedad\": \"Calle Prueba Facturacion 123 {{intMarca}}\",\n  \"fechaInicio\": \"{{intFechaInicio}}\",\n  \"duracionMeses\": 12,\n  \"importeMensual\": 350000,\n  \"diaVencimiento\": 28,\n  \"descripcion\": \"Contrato autonomo para recorrido S01+S02\"\n}",
+          "raw": "{\n  \"idContrato\": {{intContratoId}},\n  \"periodo\": \"{{intPeriodo}}\"\n}",
           "options": {
             "raw": {
               "language": "json"
             }
           }
         },
-        "url": {
-          "raw": "http://localhost:8083/contratos",
-          "protocol": "http",
-          "host": [
-            "localhost"
-          ],
-          "port": "8083",
-          "path": [
-            "contratos"
-          ]
-        },
-        "description": "Solicitud: POST /contratos. Datos: propietario, inquilino, dirección de prueba, fecha de inicio dinámica (dos días antes), duración de 12 meses, importe mensual 350000 y vencimiento día 28. HTTP esperado: 201. Resultado: nuevo contrato ACTIVO con ID guardado como intContratoId, independiente de contratos precargados."
+        "url": "http://localhost:8083/facturas",
+        "description": "Solicitud: POST /facturas. Datos: idContrato creado y periodo del mes siguiente, sin importe ni fecha de emisión/vencimiento (se completan automáticamente). HTTP esperado: 201. Resultado: factura MENSUAL por 350000 en PENDIENTE, con links self y contrato, sin pago todavía."
       },
-      "response": []
-    },
-    {
-      "name": "01 · Emitir factura mensual S01 [201]",
+      "response": [],
       "event": [
         {
           "listen": "test",
@@ -117,72 +130,10 @@
             ]
           }
         }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Accept",
-            "value": "application/json"
-          },
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"idContrato\": {{intContratoId}},\n  \"periodo\": \"{{intPeriodo}}\"\n}",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
-          }
-        },
-        "url": {
-          "raw": "http://localhost:8083/facturas",
-          "protocol": "http",
-          "host": [
-            "localhost"
-          ],
-          "port": "8083",
-          "path": [
-            "facturas"
-          ]
-        },
-        "description": "Solicitud: POST /facturas. Datos: idContrato creado y periodo del mes siguiente, sin importe ni fecha de emisión/vencimiento (se completan automáticamente). HTTP esperado: 201. Resultado: factura MENSUAL por 350000 en PENDIENTE, con links self y contrato, sin pago todavía."
-      },
-      "response": []
+      ]
     },
     {
       "name": "02 · Registrar pago completo S02 [201]",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('HTTP 201 - pago registrado', () => pm.response.to.have.status(201));",
-              "if (pm.response.code === 201) {",
-              "  const p = pm.response.json();",
-              "  pm.test('Pago total: 350000 + 5000 = 355000', () => {",
-              "    pm.expect(String(p.idFactura)).to.eql(pm.collectionVariables.get('intFacturaId'));",
-              "    pm.expect(Number(p.importePagado)).to.eql(355000);",
-              "    pm.expect(Number(p.interes)).to.eql(5000);",
-              "    pm.expect(p.medio).to.eql('TRANSFERENCIA');",
-              "    pm.expect(p.fechaPago).to.be.a('string');",
-              "  });",
-              "  pm.test('Respuesta con Location y enlaces HATEOAS', () => {",
-              "    pm.expect(pm.response.headers.get('Location') || '').to.include('/pagos/');",
-              "    pm.expect(p._links?.self?.href).to.be.a('string');",
-              "    pm.expect(p._links?.factura?.href).to.be.a('string');",
-              "  });",
-              "  pm.collectionVariables.set('intPagoId', String(p.id));",
-              "}"
-            ]
-          }
-        }
-      ],
       "request": {
         "method": "POST",
         "header": [
@@ -204,23 +155,68 @@
             }
           }
         },
-        "url": {
-          "raw": "http://localhost:8083/pagos",
-          "protocol": "http",
-          "host": [
-            "localhost"
-          ],
-          "port": "8083",
-          "path": [
-            "pagos"
-          ]
-        },
+        "url": "http://localhost:8083/pagos",
         "description": "Solicitud: POST /pagos. Datos: idFactura generado; TRANSFERENCIA; importePagado 355000 e interes 5000. HTTP esperado: 201. Resultado: pago único creado y factura actualizada a PAGADA en la misma transacción."
       },
-      "response": []
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201 - pago registrado', () => pm.response.to.have.status(201));",
+              "if (pm.response.code === 201) {",
+              "  const loc = pm.response.headers.get('Location') || '';",
+              "  const match = loc.match(/\\/pagos\\/(\\d+)(?:\\?.*)?$/);",
+              "  pm.test('Location identifica el pago creado', () => pm.expect(match, 'Location debe apuntar a /pagos/{id}').to.not.be.null);",
+              "  if (match) pm.collectionVariables.set('intPagoId', match[1]);",
+              "",
+              "  // Esta verificacion evita que el Runner se interrumpa si POST /pagos responde 201 sin body.",
+              "  const raw = pm.response.text().trim();",
+              "  let p = null;",
+              "  if (raw) {",
+              "    try { p = JSON.parse(raw); }",
+              "    catch (e) { pm.test('Respuesta del pago es JSON valido', () => { throw e; }); }",
+              "  }",
+              "  pm.test('201 incluye cuerpo del pago (revisar PagoRestController si falla)', () => {",
+              "    pm.expect(p, 'La API devolvio 201 sin cuerpo JSON').to.be.an('object');",
+              "  });",
+              "  if (p) {",
+              "    pm.test('Pago total: 350000 + 5000 = 355000', () => {",
+              "      pm.expect(String(p.idFactura)).to.eql(pm.collectionVariables.get('intFacturaId'));",
+              "      pm.expect(Number(p.importePagado)).to.eql(355000);",
+              "      pm.expect(Number(p.interes)).to.eql(5000);",
+              "      pm.expect(p.medio).to.eql('TRANSFERENCIA');",
+              "      pm.expect(p.fechaPago).to.be.a('string');",
+              "    });",
+              "    pm.test('Respuesta con Location y enlaces HATEOAS', () => {",
+              "      pm.expect(loc).to.include('/pagos/');",
+              "      pm.expect(p._links?.self?.href).to.be.a('string');",
+              "      pm.expect(p._links?.factura?.href).to.be.a('string');",
+              "    });",
+              "    if (p.id) pm.collectionVariables.set('intPagoId', String(p.id));",
+              "  }",
+              "}"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "03 · Consultar factura PAGADA y extraer enlace HATEOAS [200]",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "http://localhost:8083/facturas/{{intFacturaId}}",
+        "description": "Solicitud: GET /facturas/{id}. Datos: intFacturaId. HTTP esperado: 200. Resultado: estado PAGADA y presencia de _links.pago.href. El script guarda la URL real del enlace en intPagoHATEOASUrl; no construye la dirección del pago."
+      },
+      "response": [],
       "event": [
         {
           "listen": "test",
@@ -246,7 +242,10 @@
             ]
           }
         }
-      ],
+      ]
+    },
+    {
+      "name": "04 · SEGUIR enlace HATEOAS al pago [200]",
       "request": {
         "method": "GET",
         "header": [
@@ -255,24 +254,10 @@
             "value": "application/json"
           }
         ],
-        "url": {
-          "raw": "http://localhost:8083/facturas/{{intFacturaId}}",
-          "protocol": "http",
-          "host": [
-            "localhost"
-          ],
-          "port": "8083",
-          "path": [
-            "facturas",
-            "{{intFacturaId}}"
-          ]
-        },
-        "description": "Solicitud: GET /facturas/{id}. Datos: intFacturaId. HTTP esperado: 200. Resultado: estado PAGADA y presencia de _links.pago.href. El script guarda la URL real del enlace en intPagoHATEOASUrl; no construye la dirección del pago."
+        "url": "{{intPagoHATEOASUrl}}",
+        "description": "Solicitud: GET a la URL obtenida literalmente desde _links.pago.href de la factura PAGADA. HTTP esperado: 200. Resultado: ID, factura, importe, interés y enlaces del pago correctos. El valor inicial de la variable es una URL local /pagos/0 para evitar Empty request URL si falla la solicitud anterior; la prueba fallará en ese caso."
       },
-      "response": []
-    },
-    {
-      "name": "04 · SEGUIR enlace HATEOAS al pago [200]",
+      "response": [],
       "event": [
         {
           "listen": "test",
@@ -296,38 +281,10 @@
             ]
           }
         }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [
-          {
-            "key": "Accept",
-            "value": "application/json"
-          }
-        ],
-        "url": {
-          "raw": "{{intPagoHATEOASUrl}}",
-          "host": [
-            "{{intPagoHATEOASUrl}}"
-          ]
-        },
-        "description": "Solicitud: GET a la URL obtenida literalmente desde _links.pago.href de la factura PAGADA. HTTP esperado: 200. Resultado: ID, factura, importe, interés y enlaces del pago correctos. El valor inicial de la variable es una URL local /pagos/0 para evitar Empty request URL si falla la solicitud anterior; la prueba fallará en ese caso."
-      },
-      "response": []
+      ]
     },
     {
       "name": "05 · Intentar registrar segundo pago [409]",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('HTTP 409 - segundo pago rechazado', () => pm.response.to.have.status(409));"
-            ]
-          }
-        }
-      ],
       "request": {
         "method": "POST",
         "header": [
@@ -349,23 +306,36 @@
             }
           }
         },
-        "url": {
-          "raw": "http://localhost:8083/pagos",
-          "protocol": "http",
-          "host": [
-            "localhost"
-          ],
-          "port": "8083",
-          "path": [
-            "pagos"
-          ]
-        },
+        "url": "http://localhost:8083/pagos",
         "description": "Solicitud: POST /pagos sobre la MISMA factura ya pagada. Datos: factura existente; EFECTIVO; importePagado 355000 e interes 5000. HTTP esperado: 409 Conflict. Resultado: operación rechazada; ningún segundo pago registrado."
       },
-      "response": []
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409 - segundo pago rechazado', () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "06 · Verificar pago único mediante listado filtrado [200]",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "http://localhost:8083/pagos?facturaId={{intFacturaId}}",
+        "description": "Solicitud: GET /pagos?facturaId={id}. Datos: idFactura de la ejecución. HTTP esperado: 200. Resultado: exactamente un pago para la factura (el primero), comprobando que el segundo intento no dejó registro parcial; enlace self en el listado."
+      },
+      "response": [],
       "event": [
         {
           "listen": "test",
@@ -388,7 +358,10 @@
             ]
           }
         }
-      ],
+      ]
+    },
+    {
+      "name": "07 · Verificar que factura continúa PAGADA [200]",
       "request": {
         "method": "GET",
         "header": [
@@ -397,29 +370,10 @@
             "value": "application/json"
           }
         ],
-        "url": {
-          "raw": "http://localhost:8083/pagos?facturaId={{intFacturaId}}",
-          "protocol": "http",
-          "host": [
-            "localhost"
-          ],
-          "port": "8083",
-          "path": [
-            "pagos"
-          ],
-          "query": [
-            {
-              "key": "facturaId",
-              "value": "{{intFacturaId}}"
-            }
-          ]
-        },
-        "description": "Solicitud: GET /pagos?facturaId={id}. Datos: idFactura de la ejecución. HTTP esperado: 200. Resultado: exactamente un pago para la factura (el primero), comprobando que el segundo intento no dejó registro parcial; enlace self en el listado."
+        "url": "http://localhost:8083/facturas/{{intFacturaId}}",
+        "description": "Solicitud: GET /facturas/{id} luego del conflicto 409. HTTP esperado: 200. Resultado: factura permanece PAGADA y enlazada al mismo pago, sin cambios tras el intento fallido."
       },
-      "response": []
-    },
-    {
-      "name": "07 · Verificar que factura continúa PAGADA [200]",
+      "response": [],
       "event": [
         {
           "listen": "test",
@@ -438,30 +392,7 @@
             ]
           }
         }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [
-          {
-            "key": "Accept",
-            "value": "application/json"
-          }
-        ],
-        "url": {
-          "raw": "http://localhost:8083/facturas/{{intFacturaId}}",
-          "protocol": "http",
-          "host": [
-            "localhost"
-          ],
-          "port": "8083",
-          "path": [
-            "facturas",
-            "{{intFacturaId}}"
-          ]
-        },
-        "description": "Solicitud: GET /facturas/{id} luego del conflicto 409. HTTP esperado: 200. Resultado: factura permanece PAGADA y enlazada al mismo pago, sin cambios tras el intento fallido."
-      },
-      "response": []
+      ]
     }
   ],
   "variable": [
@@ -483,6 +414,10 @@
     },
     {
       "key": "intFacturaId",
+      "value": ""
+    },
+    {
+      "key": "intPagoId",
       "value": ""
     },
     {

@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.hateoas.CollectionModel;
 import org.springframework.hateoas.Link;
 import org.springframework.hateoas.server.mvc.WebMvcLinkBuilder;
 import org.springframework.http.HttpStatus;
@@ -41,13 +42,14 @@ public class PagoRestController {
 
 	@GetMapping(produces = { MediaType.APPLICATION_JSON_VALUE })
 	@Operation(summary = "Lista pagos o consulta el pago de una factura")
-	public ResponseEntity<List<PagoResponseDTO>> listar(@RequestParam(required = false) Long facturaId)
+	public ResponseEntity<CollectionModel<PagoResponseDTO>> listar(@RequestParam(required = false) Long facturaId)
 			throws Excepcion {
 		List<PagoResponseDTO> dtos = new ArrayList<PagoResponseDTO>();
 		for (Pago p : service.listar(facturaId)) {
 			dtos.add(buildResponseBody(p));
 		}
-		return new ResponseEntity<List<PagoResponseDTO>>(dtos, HttpStatus.OK);
+		Link selfLink = Link.of(ServletUriComponentsBuilder.fromCurrentRequest().toUriString()).withSelfRel();
+		return ResponseEntity.ok(CollectionModel.of(dtos, selfLink));
 	}
 
 	@GetMapping(value = "/{id}", produces = { MediaType.APPLICATION_JSON_VALUE })
